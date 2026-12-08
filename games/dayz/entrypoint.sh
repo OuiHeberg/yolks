@@ -148,9 +148,13 @@ function ModsLowercase {
 }
 
 # Removes duplicate items from a semicolon delimited string
+# OuiPanel (08/12/2026) : garde la PREMIÈRE occurrence de chaque élément, dans
+# l'ordre d'origine. L'ordre de -mod= est l'ordre de chargement des mods par
+# DayZ ; l'ancien « sort -u » le triait par ordre alphanumérique des ID, et le
+# client ne pouvait plus le choisir.
 function RemoveDuplicates { #[Input: str - Output: printf of new str]
     if [[ -n $1 ]]; then # If nothing to compare, skip to prevent extra semicolon being returned
-        echo $1 | sed -e 's/;/\n/g' | sort -u | xargs printf '%s;'
+        echo $1 | sed -e 's/;/\n/g' | awk 'NF && !seen[$0]++' | xargs printf '%s;'
     fi
 }
 
