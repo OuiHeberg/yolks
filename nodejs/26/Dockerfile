@@ -1,8 +1,8 @@
-FROM        --platform=$TARGETOS/$TARGETARCH node:26.12.1-trixie-slim
+FROM        --platform=$TARGETOS/$TARGETARCH node:26.15.1-trixie-slim
 
 LABEL       author="Michael Parker" maintainer="OuiHeberg <contact@ouiheberg.com>" \
             org.opencontainers.image.source="https://github.com/OuiHeberg/yolks" \
-            org.opencontainers.image.description="Yolk Node.js 26 (Dockerfile pelican-eggs/yolks@9db46b2, base node:26.12.1-trixie-slim)"
+            org.opencontainers.image.description="Yolk Node.js 26 (Dockerfile pelican-eggs/yolks@9db46b2, base node:26.15.1-trixie-slim)"
 
 RUN         useradd -m -d /home/container container
 STOPSIGNAL SIGINT
