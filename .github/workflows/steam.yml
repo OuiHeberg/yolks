@@ -118,13 +118,37 @@ jobs:
             test -x /usr/bin/tini
             test -f /usr/lib/x86_64-linux-gnu/libnss_wrapper.so
             test -f /passwd.template
-            grep -q PRELOAD_LIBS /entrypoint.sh
-            grep -qxF "LD_PRELOAD=\"\${serverPreload}\" \${modifiedStartup}" /entrypoint.sh
             command -v envsubst
+            command -v realpath
             [ "$(id -un)" = container ]
             [ "$HOME" = /home/container ]
             [ "$(pwd)" = /home/container ]
             echo "OK : image dayz"'
+      - name: Contrôle sans réseau de PRELOAD_LIBS (entrypoint réel)
+        run: |
+          # L'entrypoint réel va jusqu'au lancement, avec une commande de
+          # démarrage qui affiche le LD_PRELOAD reçu par le « serveur ».
+          lancer() {
+            docker run --rm --network none --entrypoint bash \
+              -e STARTUP="printenv LD_PRELOAD" -e SERVER_BINARY=DayZServer \
+              -e UPDATE_SERVER=0 -e PRELOAD_LIBS="$1" "$IMAGE:dayz" -c '
+                set -e
+                cd /home/container
+                touch DayZServer
+                mkdir preload
+                for f in preload/radio.so preload/b.so preload/c.so dehors.so; do
+                  cp /usr/lib/x86_64-linux-gnu/libcap.so.2 "$f"
+                done
+                ln -s ../dehors.so preload/lien.so
+                exec /entrypoint.sh'
+          }
+          nss=/usr/lib/x86_64-linux-gnu/libnss_wrapper.so
+          lancer "" | tee vide.log
+          grep -qx "$nss" vide.log
+          lancer "radio.so preload/b.so:/home/container/preload/c.so absent.so /home/container/dehors.so preload/../dehors.so preload/lien.so" | tee cas.log
+          grep -qx "$nss:/home/container/preload/radio.so:/home/container/preload/b.so:/home/container/preload/c.so" cas.log
+          [ "$(grep -c STARTUP_WARN cas.log)" = 4 ]
+          echo "OK : PRELOAD_LIBS"
       - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: docker/login-action@v4
         with:

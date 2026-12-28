@@ -11,9 +11,9 @@
 #    l'egg) sont ajoutés à -mod= et -serverMod= ;
 #  - RemoveDuplicates garde l'ordre d'origine des mods (ordre de chargement
 #    de DayZ) au lieu de les trier avec « sort -u » (08/12/2026) ;
-#  - les bibliothèques de la variable d'egg PRELOAD_LIBS sont ajoutées à
-#    LD_PRELOAD, après nss_wrapper, pour le seul processus du serveur
-#    (28/12/2026).
+#  - les bibliothèques de la variable d'egg PRELOAD_LIBS, prises seulement
+#    dans le dossier /home/container/preload/, sont ajoutées à LD_PRELOAD,
+#    après nss_wrapper, pour le seul processus du serveur (28/12/2026).
 #
 # C'est la seule image PROPRE À DAYZ : l'installation passe par l'image
 # commune ghcr.io/ouiheberg/yolks:steam-installer (deploy/steam-installer).
