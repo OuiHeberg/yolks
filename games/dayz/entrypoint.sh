@@ -317,13 +317,14 @@ export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libnss_wrapper.so
 
 # OuiPanel (28/12/2026) : bibliothèques partagées du client à précharger dans
 # le seul processus du serveur (variable d'egg PRELOAD_LIBS, vide par défaut).
-# Noms séparés par des espaces ou des deux-points. Seuls les fichiers du
-# dossier /home/container/preload/ sont acceptés : un sous-utilisateur qui
-# peut changer le démarrage sans avoir accès aux fichiers ne doit pas pouvoir
-# précharger une .so arrivée par le Workshop (@<id>/, steamapps/). Un nom sans
-# « / » est cherché dans preload/, un chemin relatif part de /home/container.
-# Chaque chemin est résolu par realpath -e (liens symboliques et « .. »
-# compris) et doit rester dans preload/. Les bibliothèques passent APRÈS
+# Noms séparés par des espaces ou des deux-points. Seuls les fichiers posés
+# DIRECTEMENT dans /home/container/preload/ (pas dans un sous-dossier) sont
+# acceptés : un sous-utilisateur qui peut changer le démarrage sans avoir
+# accès aux fichiers ne doit pas pouvoir précharger une .so arrivée par le
+# Workshop (@<id>/, steamapps/). Un nom sans « / » est cherché dans preload/,
+# un chemin relatif part de /home/container. Chaque chemin est résolu par
+# realpath -e (liens symboliques et « .. » compris), et son dossier doit être
+# exactement preload/. Les bibliothèques passent APRÈS
 # nss_wrapper, qui reste en tête. Un fichier absent ou refusé est signalé et
 # ignoré, sans bloquer le démarrage. En revanche, une dépendance manquante ou
 # une bibliothèque qui plante au chargement peut empêcher le serveur de
@@ -343,9 +344,9 @@ if [[ -n "${PRELOAD_LIBS}" ]]; then
         if [[ -z "${preloadReal}" ]]; then
             echo -e "${YELLOW}[STARTUP_WARN]: Bibliothèque à précharger introuvable, ignorée : ${CYAN}${preloadLib}${NC}"
             echo -e "\tPlacez le fichier dans le dossier ${CYAN}preload${NC} du serveur."
-        elif [[ "${preloadReal}" != "${preloadDir}"/* || ! -f "${preloadReal}" || "${preloadReal}" == *[[:space:]:]* ]]; then
-            echo -e "${YELLOW}[STARTUP_WARN]: Bibliothèque refusée (pas un fichier du dossier preload), ignorée : ${CYAN}${preloadLib}${NC}"
-            echo -e "\tPlacez le fichier lui-même dans le dossier ${CYAN}preload${NC} du serveur."
+        elif [[ "${preloadReal%/*}" != "${preloadDir}" || ! -f "${preloadReal}" || "${preloadReal}" == *[[:space:]:]* ]]; then
+            echo -e "${YELLOW}[STARTUP_WARN]: Bibliothèque refusée (pas un fichier posé directement dans le dossier preload), ignorée : ${CYAN}${preloadLib}${NC}"
+            echo -e "\tPlacez le fichier lui-même directement dans le dossier ${CYAN}preload${NC} du serveur."
         else
             serverPreload="${serverPreload}:${preloadReal}"
             echo -e "${GREEN}[STARTUP]:${NC} Bibliothèque ajoutée à LD_PRELOAD : ${CYAN}${preloadReal}${NC}"
