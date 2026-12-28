@@ -118,6 +118,8 @@ jobs:
             test -x /usr/bin/tini
             test -f /usr/lib/x86_64-linux-gnu/libnss_wrapper.so
             test -f /passwd.template
+            grep -q PRELOAD_LIBS /entrypoint.sh
+            grep -qxF "LD_PRELOAD=\"\${serverPreload}\" \${modifiedStartup}" /entrypoint.sh
             command -v envsubst
             [ "$(id -un)" = container ]
             [ "$HOME" = /home/container ]

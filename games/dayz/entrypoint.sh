@@ -1,8 +1,8 @@
 #!/bin/bash
 
 ## File: DayZ Image - entrypoint.sh
-## OuiHeberg : copie de ptero-eggs/yolks@3e6a1bc (games/dayz/entrypoint.sh), un seul
-## ajout marqué « OuiPanel » ci-dessous. Image : ghcr.io/ouiheberg/yolks:dayz
+## OuiHeberg : copie de ptero-eggs/yolks@3e6a1bc (games/dayz/entrypoint.sh), ajouts
+## marqués « OuiPanel » ci-dessous. Image : ghcr.io/ouiheberg/yolks:dayz
 ## Author: David Wolfe (Red-Thirten)
 ## Contributors: Aussie Server Hosts (https://aussieserverhosts.com/)
 ## Date: 2024/06/05
@@ -315,6 +315,26 @@ export GROUP_ID=$(id -g)
 envsubst < /passwd.template > ${NSS_WRAPPER_PASSWD}
 export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libnss_wrapper.so
 
+# OuiPanel (28/12/2026) : bibliothèques partagées du client à précharger dans
+# le seul processus du serveur (variable d'egg PRELOAD_LIBS, vide par défaut).
+# Chemins séparés par des espaces ou des deux-points, relatifs à
+# /home/container ou absolus. Elles passent APRÈS nss_wrapper, qui reste en
+# tête. Un fichier absent est signalé et ignoré, sans bloquer le démarrage.
+serverPreload="${LD_PRELOAD}"
+if [[ -n "${PRELOAD_LIBS}" ]]; then
+    IFS=': ' read -r -a preloadLibs <<< "${PRELOAD_LIBS}"
+    for preloadLib in "${preloadLibs[@]}"; do
+        [[ -z "${preloadLib}" ]] && continue
+        [[ "${preloadLib}" != /* ]] && preloadLib="/home/container/${preloadLib#./}"
+        if [[ -f "${preloadLib}" ]]; then
+            serverPreload="${serverPreload}:${preloadLib}"
+            echo -e "${GREEN}[STARTUP]:${NC} Bibliothèque préchargée : ${CYAN}${preloadLib}${NC}"
+        else
+            echo -e "${YELLOW}[STARTUP_WARN]: Bibliothèque à précharger introuvable, ignorée : ${CYAN}${preloadLib}${NC}"
+        fi
+    done
+fi
+
 # Unset Steam credentials so they are not leaked to the server process
 unset STEAM_USER STEAM_PASS
 
@@ -324,7 +344,7 @@ modifiedStartup=`eval echo $(echo ${STARTUP} | sed -e 's/{{/${/g' -e 's/}}/}/g')
 # Start the Server
 echo -e "\n${GREEN}[STARTUP]:${NC} Starting server with the following startup command:"
 echo -e "${CYAN}${modifiedStartup}${NC}\n"
-${modifiedStartup}
+LD_PRELOAD="${serverPreload}" ${modifiedStartup}
 
 if [ $? -ne 0 ]; then
     echo -e "\n${RED}[STARTUP_ERR]: There was an error while attempting to run the start command.${NC}\n"
