@@ -1,7 +1,7 @@
 # ghcr.io/ouiheberg/yolks:dayz — image d'exécution des serveurs DayZ (egg 13944)
 #
 # Copie de ptero-eggs/yolks@3e6a1bc (games/dayz, David Wolfe « Red-Thirten »,
-# licence MIT), gardée aussi proche que possible de l'original. Trois
+# licence MIT), gardée aussi proche que possible de l'original. Quatre
 # différences, dans entrypoint.sh :
 #  - la mise à jour SteamCMD au démarrage est sautée quand le serveur n'a pas
 #    d'identifiants Steam (compte connecté par QR dans le panel), au lieu de
@@ -10,7 +10,11 @@
 #    .ouipanel/workshop-mods.txt écrite par le crochet d'installation de
 #    l'egg) sont ajoutés à -mod= et -serverMod= ;
 #  - RemoveDuplicates garde l'ordre d'origine des mods (ordre de chargement
-#    de DayZ) au lieu de les trier avec « sort -u » (08/12/2026).
+#    de DayZ) au lieu de les trier avec « sort -u » (08/12/2026) ;
+#  - les bibliothèques de la variable d'egg PRELOAD_LIBS, prises seulement
+#    directement dans le dossier /home/container/preload/, sont ajoutées à
+#    LD_PRELOAD, après nss_wrapper, pour le seul processus du serveur
+#    (28/12/2026).
 #
 # C'est la seule image PROPRE À DAYZ : l'installation passe par l'image
 # commune ghcr.io/ouiheberg/yolks:steam-installer (deploy/steam-installer).

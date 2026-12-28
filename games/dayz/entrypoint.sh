@@ -1,8 +1,8 @@
 #!/bin/bash
 
 ## File: DayZ Image - entrypoint.sh
-## OuiHeberg : copie de ptero-eggs/yolks@3e6a1bc (games/dayz/entrypoint.sh), un seul
-## ajout marqué « OuiPanel » ci-dessous. Image : ghcr.io/ouiheberg/yolks:dayz
+## OuiHeberg : copie de ptero-eggs/yolks@3e6a1bc (games/dayz/entrypoint.sh), ajouts
+## marqués « OuiPanel » ci-dessous. Image : ghcr.io/ouiheberg/yolks:dayz
 ## Author: David Wolfe (Red-Thirten)
 ## Contributors: Aussie Server Hosts (https://aussieserverhosts.com/)
 ## Date: 2024/06/05
@@ -315,6 +315,45 @@ export GROUP_ID=$(id -g)
 envsubst < /passwd.template > ${NSS_WRAPPER_PASSWD}
 export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libnss_wrapper.so
 
+# OuiPanel (28/12/2026) : bibliothèques partagées du client à précharger dans
+# le seul processus du serveur (variable d'egg PRELOAD_LIBS, vide par défaut).
+# Noms séparés par des espaces ou des deux-points. Seuls les fichiers posés
+# DIRECTEMENT dans /home/container/preload/ (pas dans un sous-dossier) sont
+# acceptés : un sous-utilisateur qui peut changer le démarrage sans avoir
+# accès aux fichiers ne doit pas pouvoir précharger une .so arrivée par le
+# Workshop (@<id>/, steamapps/). Un nom sans « / » est cherché dans preload/,
+# un chemin relatif part de /home/container. Chaque chemin est résolu par
+# realpath -e (liens symboliques et « .. » compris), et son dossier doit être
+# exactement preload/. Les bibliothèques passent APRÈS
+# nss_wrapper, qui reste en tête. Un fichier absent ou refusé est signalé et
+# ignoré, sans bloquer le démarrage. En revanche, une dépendance manquante ou
+# une bibliothèque qui plante au chargement peut empêcher le serveur de
+# démarrer : il faut alors vider la variable dans l'onglet de démarrage.
+preloadDir=/home/container/preload
+serverPreload="${LD_PRELOAD}"
+if [[ -n "${PRELOAD_LIBS}" ]]; then
+    IFS=': ' read -r -a preloadLibs <<< "${PRELOAD_LIBS}"
+    for preloadLib in "${preloadLibs[@]}"; do
+        [[ -z "${preloadLib}" ]] && continue
+        case "${preloadLib}" in
+            /*)  preloadPath="${preloadLib}" ;;
+            */*) preloadPath="/home/container/${preloadLib}" ;;
+            *)   preloadPath="${preloadDir}/${preloadLib}" ;;
+        esac
+        preloadReal=$(realpath -e -- "${preloadPath}" 2>/dev/null)
+        if [[ -z "${preloadReal}" ]]; then
+            echo -e "${YELLOW}[STARTUP_WARN]: Bibliothèque à précharger introuvable, ignorée : ${CYAN}${preloadLib}${NC}"
+            echo -e "\tPlacez le fichier dans le dossier ${CYAN}preload${NC} du serveur."
+        elif [[ "${preloadReal%/*}" != "${preloadDir}" || ! -f "${preloadReal}" || "${preloadReal}" == *[[:space:]:]* ]]; then
+            echo -e "${YELLOW}[STARTUP_WARN]: Bibliothèque refusée (pas un fichier posé directement dans le dossier preload), ignorée : ${CYAN}${preloadLib}${NC}"
+            echo -e "\tPlacez le fichier lui-même directement dans le dossier ${CYAN}preload${NC} du serveur."
+        else
+            serverPreload="${serverPreload}:${preloadReal}"
+            echo -e "${GREEN}[STARTUP]:${NC} Bibliothèque ajoutée à LD_PRELOAD : ${CYAN}${preloadReal}${NC}"
+        fi
+    done
+fi
+
 # Unset Steam credentials so they are not leaked to the server process
 unset STEAM_USER STEAM_PASS
 
@@ -324,7 +363,7 @@ modifiedStartup=`eval echo $(echo ${STARTUP} | sed -e 's/{{/${/g' -e 's/}}/}/g')
 # Start the Server
 echo -e "\n${GREEN}[STARTUP]:${NC} Starting server with the following startup command:"
 echo -e "${CYAN}${modifiedStartup}${NC}\n"
-${modifiedStartup}
+LD_PRELOAD="${serverPreload}" ${modifiedStartup}
 
 if [ $? -ne 0 ]; then
     echo -e "\n${RED}[STARTUP_ERR]: There was an error while attempting to run the start command.${NC}\n"
